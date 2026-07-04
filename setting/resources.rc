@@ -1,0 +1,9 @@
+// setting.exe resources
+// Embed WebView2Loader.dll as a binary resource
+#define IDR_WEBVIEW2LOADER 100
+// Application icon (shown in taskbar, explorer, etc.)
+#define IDI_APPICON 101
+
+IDR_WEBVIEW2LOADER RCDATA "..\\webview2_sdk\\runtimes\\win-x64\\native\\WebView2Loader.dll"
+
+IDI_APPICON ICON "..\\Logo\\logo4.ico"

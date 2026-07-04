@@ -1,0 +1,5 @@
+// CapsCursor main program resources
+// Application icon (shown in taskbar, explorer, etc.)
+#define IDI_APPICON 101
+
+IDI_APPICON ICON "..\\Logo\\logo1.ico"

@@ -1,0 +1,6 @@
+LIBRARY WebView2Loader.dll
+EXPORTS
+CreateCoreWebView2EnvironmentWithOptions
+CreateCoreWebView2Environment
+GetCoreWebView2BrowserVersionString
+CompareBrowserVersions
