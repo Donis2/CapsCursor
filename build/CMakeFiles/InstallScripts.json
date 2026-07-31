@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"D:/Code/MyProject/CapsCursor/CapsCursor/build/cmake_install.cmake",
+		"D:/Code/MyProject/CapsCursor/CapsCursor/build/setting/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

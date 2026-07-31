@@ -49,7 +49,7 @@ if exist "%PROJECT_DIR%Output" rmdir /s /q "%PROJECT_DIR%Output"
 mkdir "%PROJECT_DIR%Output"
 
 copy "%PROJECT_DIR%build\CapsCursor.exe" "%PROJECT_DIR%Output\" >nul
-copy "%PROJECT_DIR%build\setting\setting.exe" "%PROJECT_DIR%Output\" >nul
+copy "%PROJECT_DIR%build\setting\CapSetting.exe" "%PROJECT_DIR%Output\" >nul
 
 echo.
 echo ============================================
@@ -59,7 +59,7 @@ echo ============================================
 echo.
 echo   Files:
 echo     CapsCursor.exe         - main program (tray + keyboard hook)
-echo     setting.exe            - settings window (embedded UI + WebView2)
+echo     CapSetting.exe         - settings window (embedded UI + WebView2)
 echo.
 echo   To run: double-click CapsCursor.exe
 echo.

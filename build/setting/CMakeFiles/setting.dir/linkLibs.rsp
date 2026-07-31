@@ -1,0 +1,1 @@
+ -luser32 -lshell32 -lws2_32 -ldwmapi D:/Code/MyProject/CapsCursor/CapsCursor/webview2_sdk/libWebView2Loader.a -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32 

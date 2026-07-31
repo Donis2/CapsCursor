@@ -26,5 +26,5 @@ if(MINGW)
     target_link_options(CapsCursor PRIVATE -municode -static)
 endif()
 
-# ---- Settings program (setting.exe) ----
+# ---- Settings program (CapSetting.exe) ----
 add_subdirectory(setting)

@@ -1,0 +1,3 @@
+D:\CodeEnvironment\CMake\bin\cmake.exe -E rm -f CMakeFiles\CapsCursor.dir/objects.a
+D:\CodeEnvironment\TDM-GCC\bin\ar.exe qc CMakeFiles\CapsCursor.dir/objects.a @CMakeFiles\CapsCursor.dir\objects1.rsp
+D:\CodeEnvironment\TDM-GCC\bin\c++.exe -mwindows -municode -static -Wl,--whole-archive CMakeFiles\CapsCursor.dir/objects.a -Wl,--no-whole-archive -o CapsCursor.exe -Wl,--out-implib,libCapsCursor.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\CapsCursor.dir\linkLibs.rsp

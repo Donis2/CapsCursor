@@ -29,6 +29,9 @@ add_executable(setting WIN32
     "${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp"
 )
 
+# 输出文件名改为 CapSetting.exe（避免与系统中的 setting 进程名冲突）
+set_target_properties(setting PROPERTIES OUTPUT_NAME "CapSetting")
+
 target_compile_definitions(setting PRIVATE
     UNICODE
     _UNICODE
@@ -51,10 +54,10 @@ if(MINGW)
     target_link_options(setting PRIVATE -municode -static)
 endif()
 
-# Copy setting.exe to the main build output directory
+# Copy CapSetting.exe to the main build output directory
 add_custom_command(TARGET setting POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
     "$<TARGET_FILE:setting>"
-    "${CMAKE_BINARY_DIR}/setting.exe"
-    COMMENT "Copying setting.exe to main build output"
+    "${CMAKE_BINARY_DIR}/CapSetting.exe"
+    COMMENT "Copying CapSetting.exe to main build output"
 )

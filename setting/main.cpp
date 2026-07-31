@@ -1,4 +1,4 @@
-// setting.exe - Standalone settings window for CapsCursor
+// CapSetting.exe - Standalone settings window for CapsCursor
 // Uses WebView2 to host the Vue3 settings UI + embedded HTTP server for API
 #include <windows.h>
 #include <shellapi.h>
@@ -30,6 +30,18 @@ namespace {
 extern HWND g_hSettingsWnd;
 extern HHOOK g_mouseHook;
 
+// Returns resize cursor for 8px border region, nullptr if in client area.
+HCURSOR HitTestBorderCursor(POINT pt, const RECT& rc) {
+    const int b = 8;
+    if (pt.x < b && pt.y < b) return LoadCursor(nullptr, IDC_SIZENWSE);
+    if (pt.x > rc.right - b && pt.y < b) return LoadCursor(nullptr, IDC_SIZENESW);
+    if (pt.x < b && pt.y > rc.bottom - b) return LoadCursor(nullptr, IDC_SIZENESW);
+    if (pt.x > rc.right - b && pt.y > rc.bottom - b) return LoadCursor(nullptr, IDC_SIZENWSE);
+    if (pt.x < b || pt.x > rc.right - b) return LoadCursor(nullptr, IDC_SIZEWE);
+    if (pt.y < b || pt.y > rc.bottom - b) return LoadCursor(nullptr, IDC_SIZENS);
+    return nullptr;
+}
+
 // ---------------------------------------------------------------------------
 // Mouse hook to set cursor for resize borders
 // ---------------------------------------------------------------------------
@@ -50,24 +62,7 @@ LRESULT CALLBACK MouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
                     RECT rc;
                     GetClientRect(g_hSettingsWnd, &rc);
                     
-                    const int borderSize = 8;
-                    HCURSOR hCursor = nullptr;
-                    
-                    // Check corners first
-                    if (pt.x < borderSize && pt.y < borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZENWSE);
-                    } else if (pt.x > rc.right - borderSize && pt.y < borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZENESW);
-                    } else if (pt.x < borderSize && pt.y > rc.bottom - borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZENESW);
-                    } else if (pt.x > rc.right - borderSize && pt.y > rc.bottom - borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZENWSE);
-                    } else if (pt.x < borderSize || pt.x > rc.right - borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZEWE);
-                    } else if (pt.y < borderSize || pt.y > rc.bottom - borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZENS);
-                    }
-                    
+                    HCURSOR hCursor = HitTestBorderCursor(pt, rc);
                     if (hCursor) {
                         SetCursor(hCursor);
                     }
@@ -81,7 +76,6 @@ LRESULT CALLBACK MouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
 // ---------------------------------------------------------------------------
 // Mouse hook to set cursor for resize borders (overcoming WebView2's cursor)
 // ---------------------------------------------------------------------------
-LRESULT CALLBACK MouseHookProc(int nCode, WPARAM wParam, LPARAM lParam);
 void ExtractWebView2Loader() {
     wchar_t exePath[MAX_PATH];
     GetModuleFileNameW(nullptr, exePath, MAX_PATH);
@@ -111,63 +105,69 @@ void ExtractWebView2Loader() {
 // ---------------------------------------------------------------------------
 // Action names (for API only, no function pointers needed)
 // ---------------------------------------------------------------------------
-const std::vector<std::pair<std::string, std::string>> kActionList = {
-    {"move_up_1", "↑ 上移 1"},
-    {"move_down_1", "↓ 下移 1"},
-    {"move_left_1", "← 左移 1"},
-    {"move_right_1", "→ 右移 1"},
-    {"move_word_left_1", "← 左移单词"},
-    {"move_word_right_1", "→ 右移单词"},
-    {"home", "跳至行首"},
-    {"end", "跳至行尾"},
-    {"backspace", "← 退格删除"},
-    {"delete", "→ Delete"},
-    {"delete_line", "删除整行"},
-    {"move_up_5", "↑ 上移 5"},
-    {"move_down_5", "↓ 下移 5"},
-    {"select_word_right", "→ 选单词"},
-    {"select_down_5", "↓ 选 5 行"},
-    {"select_up", "↑ 向上选"},
-    {"select_down", "↓ 向下选"},
-    {"select_left", "← 向左选"},
-    {"select_right", "→ 向右选"},
-    {"select_home", "选至行首"},
-    {"select_end", "选至行尾"},
-    {"select_word_left", "← 选单词"},
-    {"delete_to_line_start", "删至行首"},
-    {"delete_to_line_end", "删至行尾"},
-    {"toggle_transparency", "透明度切换"},
-    {"toggle_always_on_top", "置顶切换"},
-    {"move_up_3", "↑ 上移 3"},
-    {"move_down_3", "↓ 下移 3"},
-    {"move_left_5", "← 左移 5"},
-    {"move_right_5", "→ 右移 5"},
-    {"move_word_left_3", "← 左移 3 单词"},
-    {"move_word_right_3", "→ 右移 3 单词"},
-    {"page_begin", "跳至页首"},
-    {"page_end", "跳至页尾"},
-    {"select_up_3", "↑ 向上选 3"},
-    {"select_down_3", "↓ 向下选 3"},
-    {"select_left_5", "← 向左选 5"},
-    {"select_right_5", "→ 向右选 5"},
-    {"select_up_30", "↑ 向上选 30"},
-    {"select_down_30", "↓ 向下选 30"},
-    {"select_word_left_3", "← 选 3 单词"},
-    {"select_word_right_3", "→ 选 3 单词"},
-    {"select_current_line", "选中当前行"},
-    {"select_to_page_top", "选至页首"},
-    {"select_to_page_bottom", "选至页尾"},
-    {"delete_word_back", "← 删单词"},
-    {"delete_word_forward", "→ 删单词"},
-    {"delete_to_page_start", "删至页首"},
-    {"delete_to_page_end", "删至页尾"},
-    {"delete_all", "全选删除"},
-    {"activate_center_window", "激活中央窗口"},
-    {"send_to_bottom", "窗口置底"},
-    {"scroll_down_line", "下滚一行"},
-    {"jump_page_top", "跳至页顶"},
-    {"jump_page_bottom", "跳至页底"},
-    {"do_nothing", "无操作"},
+struct ActionDef { std::string id; std::string name; std::string group; };
+const std::vector<ActionDef> kActionList = {
+    {"move_up_1", "↑ 上移 1", "basic"},
+    {"move_down_1", "↓ 下移 1", "basic"},
+    {"move_left_1", "← 左移 1", "basic"},
+    {"move_right_1", "→ 右移 1", "basic"},
+    {"move_word_left_1", "← 左移单词", "basic"},
+    {"move_word_right_1", "→ 右移单词", "basic"},
+    {"home", "跳至行首", "basic"},
+    {"end", "跳至行尾", "basic"},
+    {"backspace", "← 退格删除", "basic"},
+    {"delete", "→ Delete", "basic"},
+    {"delete_line", "删除整行", "basic"},
+    {"move_up_5", "↑ 上移 5", "basic"},
+    {"move_down_5", "↓ 下移 5", "basic"},
+    {"select_word_right", "→ 选单词", "basic"},
+    {"select_down_5", "↓ 选 5 行", "basic"},
+    {"select_up", "↑ 向上选", "basic"},
+    {"select_down", "↓ 向下选", "basic"},
+    {"select_left", "← 向左选", "basic"},
+    {"select_right", "→ 向右选", "basic"},
+    {"select_home", "选至行首", "basic"},
+    {"select_end", "选至行尾", "basic"},
+    {"select_word_left", "← 选单词", "basic"},
+    {"delete_to_line_start", "删至行首", "basic"},
+    {"delete_to_line_end", "删至行尾", "basic"},
+    {"wrap_angle", "包裹 <>", "basic"},
+    {"wrap_braces", "包裹 {} (未选中删至行首)", "basic"},
+    {"wrap_brackets", "包裹 []", "basic"},
+    {"wrap_quotes", "包裹 \"\"", "basic"},
+    {"wrap_parens", "包裹 ()", "basic"},
+    {"toggle_transparency", "透明度切换", "basic"},
+    {"toggle_always_on_top", "置顶切换", "basic"},
+    {"move_up_3", "↑ 上移 3", "lalt"},
+    {"move_down_3", "↓ 下移 3", "lalt"},
+    {"move_left_5", "← 左移 5", "lalt"},
+    {"move_right_5", "→ 右移 5", "lalt"},
+    {"move_word_left_3", "← 左移 3 单词", "lalt"},
+    {"move_word_right_3", "→ 右移 3 单词", "lalt"},
+    {"page_begin", "跳至页首", "lalt"},
+    {"page_end", "跳至页尾", "lalt"},
+    {"select_up_3", "↑ 向上选 3", "lalt"},
+    {"select_down_3", "↓ 向下选 3", "lalt"},
+    {"select_left_5", "← 向左选 5", "lalt"},
+    {"select_right_5", "→ 向右选 5", "lalt"},
+    {"select_up_30", "↑ 向上选 30", "lalt"},
+    {"select_down_30", "↓ 向下选 30", "lalt"},
+    {"select_word_left_3", "← 选 3 单词", "lalt"},
+    {"select_word_right_3", "→ 选 3 单词", "lalt"},
+    {"select_current_line", "选中当前行", "lalt"},
+    {"select_to_page_top", "选至页首", "lalt"},
+    {"select_to_page_bottom", "选至页尾", "lalt"},
+    {"delete_word_back", "← 删单词", "lalt"},
+    {"delete_word_forward", "→ 删单词", "lalt"},
+    {"delete_to_page_start", "删至页首", "lalt"},
+    {"delete_to_page_end", "删至页尾", "lalt"},
+    {"delete_all", "全选删除", "lalt"},
+    {"activate_center_window", "激活中央窗口", "lalt"},
+    {"send_to_bottom", "窗口置底", "lalt"},
+    {"scroll_down_line", "下滚一行", "lalt"},
+    {"jump_page_top", "跳至页顶", "lalt"},
+    {"jump_page_bottom", "跳至页底", "lalt"},
+    {"do_nothing", "无操作", "basic"},
 };
 
 // ---------------------------------------------------------------------------
@@ -182,7 +182,9 @@ const std::unordered_map<std::string, std::string> kDefaultBasic = {
     {"I", "select_up"}, {"K", "select_down"}, {"J", "select_left"}, {"L", "select_right"},
     {"U", "select_home"}, {"O", "select_end"}, {"H", "select_word_left"},
     {"OEM_PERIOD", "select_word_right"},
-    {"OEM_4", "delete_to_line_start"}, {"OEM_2", "delete_to_line_end"},
+    {"OEM_4", "wrap_braces"}, {"OEM_6", "wrap_brackets"},
+    {"OEM_7", "wrap_quotes"}, {"OEM_COMMA", "wrap_angle"}, {"9", "wrap_parens"},
+    {"OEM_2", "delete_to_line_end"},
     {"F4", "toggle_transparency"}, {"F6", "toggle_always_on_top"},
     {"TAB", "do_nothing"},
 };
@@ -204,12 +206,65 @@ const std::unordered_map<std::string, std::string> kDefaultLAlt = {
     {"OEM_MINUS", "jump_page_top"}, {"OEM_PLUS", "jump_page_bottom"},
 };
 
+// 边缘动作默认值：左音量，右亮度，宽度 5px
+const std::unordered_map<std::string, std::string> kDefaultEdge = {
+    {"left", "volume"}, {"right", "brightness"}, {"width", "5"},
+};
+
+// 手势视觉默认值：轨迹颜色 #008cff（与主程序原硬编码 RGB(0,140,255) 一致），
+// 识别成功颜色 #06b6d4，线条粗细 4px
+const std::unordered_map<std::string, std::string> kDefaultGesture = {
+    {"trailColor", "#008cff"},
+    {"successColor", "#06b6d4"},
+    {"lineWidth", "4"},
+};
+
+// 手势规则结构（需在 kDefaultGestures 之前定义）
+struct GestureRule {
+    int id = 0;
+    std::string gesture;
+    std::string action;
+    bool enabled = true;
+};
+
+// 应用规则结构：针对特定进程覆盖某方向的手势动作
+struct AppRule {
+    int id = 0;
+    std::string process;  // 进程名（小写，如 "chrome.exe"）
+    std::string gesture;  // "上"/"下"/"左"/"右"/"左上"/"右上"/"左下"/"右下"
+    std::string action;   // action id
+    bool enabled = true;
+};
+
+// 手势规则默认值（8 方向）
+const std::vector<GestureRule> kDefaultGestures = {
+    {1,  "上",   "copy",          true},
+    {2,  "下",   "paste",         true},
+    {3,  "左",   "back",          true},
+    {4,  "右",   "forward",       true},
+    {5,  "右下", "close",         true},
+    {6,  "左下", "close_similar", true},
+    {7,  "右上", "maximize",      true},
+    {8,  "左上", "esc",           true},
+};
+
+// 应用规则默认值（空列表，用户自行添加）
+const std::vector<AppRule> kDefaultAppRules = {};
+
+// 全局屏蔽进程默认列表
+const std::vector<std::string> kDefaultBlocklist = {};
+
 // ---------------------------------------------------------------------------
 // Settings file I/O
 // ---------------------------------------------------------------------------
 struct SettingsJson {
     std::unordered_map<std::string, std::string> basic;
     std::unordered_map<std::string, std::string> lalt;
+    std::unordered_map<std::string, std::string> edge; // left/right/width
+    std::unordered_map<std::string, std::string> gesture; // trailColor/successColor/lineWidth
+    std::vector<GestureRule> gestures;
+    std::vector<AppRule> appRules;          // 应用规则
+    std::vector<std::string> blocklist;     // 全局屏蔽进程列表
 };
 
 SettingsJson g_settings;
@@ -232,8 +287,36 @@ std::string ReadFileAsString(const std::wstring& path) {
 }
 
 void WriteFileString(const std::wstring& path, const std::string& content) {
-    std::ofstream f(path.c_str(), std::ios::binary);
-    if (f) f.write(content.data(), content.size());
+    // P1: 原子写入——先写临时文件，fsync 后用 MoveFileExW 原子替换。
+    // 避免写入过程中崩溃/断电导致 settings.json 被截断为空或半截。
+    std::wstring tmp = path + L".tmp";
+
+    HANDLE hTmp = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr,
+                              CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hTmp == INVALID_HANDLE_VALUE) {
+        // 临时文件创建失败（可能被锁），回退到直接覆盖
+        std::ofstream f(path.c_str(), std::ios::binary);
+        if (f) f.write(content.data(), content.size());
+        return;
+    }
+
+    DWORD written = 0;
+    BOOL ok = WriteFile(hTmp, content.data(), static_cast<DWORD>(content.size()), &written, nullptr);
+    if (ok) FlushFileBuffers(hTmp);  // 确保数据落盘
+    CloseHandle(hTmp);
+
+    if (!ok) {
+        DeleteFileW(tmp.c_str());
+        return;
+    }
+
+    // MoveFileExW with MOVEFILE_REPLACE_EXISTING 在同一卷内是原子操作
+    if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        // 替换失败，回退到直接覆盖并清理临时文件
+        std::ofstream f(path.c_str(), std::ios::binary);
+        if (f) f.write(content.data(), content.size());
+        DeleteFileW(tmp.c_str());
+    }
 }
 
 // Simple JSON helpers that properly escape strings and tolerate whitespace.
@@ -292,6 +375,139 @@ bool ParseJsonStringObject(const std::string& s, size_t& i, std::unordered_map<s
     }
 }
 
+// 解析手势规则数组
+// SkipJsonValue 定义在下方，此处前向声明
+void SkipJsonValue(const std::string& s, size_t& i);
+std::vector<GestureRule> ParseGestures(const std::string& s, size_t& i) {
+    std::vector<GestureRule> out;
+    SkipJsonWs(s, i);
+    if (i >= s.size() || s[i] != '[') return out;
+    ++i;
+    while (true) {
+        SkipJsonWs(s, i);
+        if (i < s.size() && s[i] == ']') { ++i; return out; }
+        // G9: 数组元素不是对象时跳过，而非整体返回
+        if (i >= s.size() || s[i] != '{') {
+            SkipJsonValue(s, i);
+            SkipJsonWs(s, i);
+            if (i < s.size() && s[i] == ',') { ++i; continue; }
+            if (i < s.size() && s[i] == ']') { ++i; return out; }
+            return out;
+        }
+        ++i;
+        GestureRule r{};
+        while (true) {
+            SkipJsonWs(s, i);
+            if (i < s.size() && s[i] == '}') { ++i; break; }
+            std::string key = ParseJsonString(s, i);
+            SkipJsonWs(s, i);
+            if (i >= s.size() || s[i] != ':') return out;
+            ++i;
+            SkipJsonWs(s, i);
+            if (key == "id") {
+                std::string num;
+                while (i < s.size() && (isdigit((unsigned char)s[i]) || s[i] == '-')) num += s[i++];
+                try { r.id = std::stoi(num); } catch (...) {}
+            } else if (key == "gesture" || key == "action") {
+                std::string v = ParseJsonString(s, i);
+                if (key == "gesture") r.gesture = v; else r.action = v;
+            } else if (key == "enabled") {
+                if (i + 4 <= s.size() && s.compare(i, 4, "true") == 0) { r.enabled = true; i += 4; }
+                else if (i + 5 <= s.size() && s.compare(i, 5, "false") == 0) { r.enabled = false; i += 5; }
+                else SkipJsonValue(s, i);
+            } else {
+                SkipJsonValue(s, i);
+            }
+            SkipJsonWs(s, i);
+            if (i < s.size() && s[i] == ',') { ++i; continue; }
+            if (i < s.size() && s[i] == '}') { ++i; break; }
+        }
+        out.push_back(r);
+        SkipJsonWs(s, i);
+        if (i < s.size() && s[i] == ',') { ++i; continue; }
+        if (i < s.size() && s[i] == ']') { ++i; return out; }
+    }
+    return out;
+}
+
+// 解析应用规则数组：[{ "id":1, "process":"chrome.exe", "gesture":"上", "action":"copy", "enabled":true }, ...]
+std::vector<AppRule> ParseAppRules(const std::string& s, size_t& i) {
+    std::vector<AppRule> out;
+    SkipJsonWs(s, i);
+    if (i >= s.size() || s[i] != '[') return out;
+    ++i;
+    while (true) {
+        SkipJsonWs(s, i);
+        if (i < s.size() && s[i] == ']') { ++i; return out; }
+        // G9: 数组元素不是对象时跳过，而非整体返回
+        if (i >= s.size() || s[i] != '{') {
+            SkipJsonValue(s, i);
+            SkipJsonWs(s, i);
+            if (i < s.size() && s[i] == ',') { ++i; continue; }
+            if (i < s.size() && s[i] == ']') { ++i; return out; }
+            return out;
+        }
+        ++i;
+        AppRule r{};
+        while (true) {
+            SkipJsonWs(s, i);
+            if (i < s.size() && s[i] == '}') { ++i; break; }
+            std::string key = ParseJsonString(s, i);
+            SkipJsonWs(s, i);
+            if (i >= s.size() || s[i] != ':') return out;
+            ++i;
+            SkipJsonWs(s, i);
+            if (key == "id") {
+                std::string num;
+                while (i < s.size() && (isdigit((unsigned char)s[i]) || s[i] == '-')) num += s[i++];
+                try { r.id = std::stoi(num); } catch (...) {}
+            } else if (key == "process" || key == "gesture" || key == "action") {
+                std::string v = ParseJsonString(s, i);
+                if (key == "process") r.process = v;
+                else if (key == "gesture") r.gesture = v;
+                else r.action = v;
+            } else if (key == "enabled") {
+                if (i + 4 <= s.size() && s.compare(i, 4, "true") == 0) { r.enabled = true; i += 4; }
+                else if (i + 5 <= s.size() && s.compare(i, 5, "false") == 0) { r.enabled = false; i += 5; }
+                else SkipJsonValue(s, i);
+            } else {
+                SkipJsonValue(s, i);
+            }
+            SkipJsonWs(s, i);
+            if (i < s.size() && s[i] == ',') { ++i; continue; }
+            if (i < s.size() && s[i] == '}') { ++i; break; }
+        }
+        out.push_back(r);
+        SkipJsonWs(s, i);
+        if (i < s.size() && s[i] == ',') { ++i; continue; }
+        if (i < s.size() && s[i] == ']') { ++i; return out; }
+    }
+    return out;
+}
+
+// 解析字符串数组：["a.exe", "b.exe"]
+std::vector<std::string> ParseStringArray(const std::string& s, size_t& i) {
+    std::vector<std::string> out;
+    SkipJsonWs(s, i);
+    if (i >= s.size() || s[i] != '[') return out;
+    ++i;
+    while (true) {
+        SkipJsonWs(s, i);
+        if (i < s.size() && s[i] == ']') { ++i; return out; }
+        // G9: 遇到非字符串元素（数字/对象/数组/null/布尔）时跳过，而非卡死或整体返回
+        if (i < s.size() && s[i] == '"') {
+            std::string v = ParseJsonString(s, i);
+            if (!v.empty()) out.push_back(v);
+        } else {
+            SkipJsonValue(s, i);
+        }
+        SkipJsonWs(s, i);
+        if (i < s.size() && s[i] == ',') { ++i; continue; }
+        if (i < s.size() && s[i] == ']') { ++i; return out; }
+        return out;
+    }
+}
+
 // Skip an arbitrary JSON value (used for unknown top-level keys).
 void SkipJsonValue(const std::string& s, size_t& i) {
     SkipJsonWs(s, i);
@@ -333,6 +549,16 @@ SettingsJson ParseSettings(const std::string& json) {
             ParseJsonStringObject(json, i, s.basic);
         } else if (key == "lalt") {
             ParseJsonStringObject(json, i, s.lalt);
+        } else if (key == "edge") {
+            ParseJsonStringObject(json, i, s.edge);
+        } else if (key == "gesture") {
+            ParseJsonStringObject(json, i, s.gesture);
+        } else if (key == "gestures") {
+            s.gestures = ParseGestures(json, i);
+        } else if (key == "appRules") {
+            s.appRules = ParseAppRules(json, i);
+        } else if (key == "blocklist") {
+            s.blocklist = ParseStringArray(json, i);
         } else {
             SkipJsonValue(json, i);
         }
@@ -368,6 +594,52 @@ std::string JsonEscapeString(const std::string& v) {
     return out;
 }
 
+std::string SerializeGestures(const std::vector<GestureRule>& g) {
+    if (g.empty()) return "[]";
+    std::string out = "[";
+    bool first = true;
+    for (const auto& r : g) {
+        if (!first) out += ",";
+        out += "\n    {\"id\":" + std::to_string(r.id)
+             + ",\"gesture\":" + JsonEscapeString(r.gesture)
+             + ",\"action\":" + JsonEscapeString(r.action)
+             + ",\"enabled\":" + (r.enabled ? "true" : "false") + "}";
+        first = false;
+    }
+    out += "\n  ]";
+    return out;
+}
+
+std::string SerializeAppRules(const std::vector<AppRule>& a) {
+    if (a.empty()) return "[]";
+    std::string out = "[";
+    bool first = true;
+    for (const auto& r : a) {
+        if (!first) out += ",";
+        out += "\n    {\"id\":" + std::to_string(r.id)
+             + ",\"process\":" + JsonEscapeString(r.process)
+             + ",\"gesture\":" + JsonEscapeString(r.gesture)
+             + ",\"action\":" + JsonEscapeString(r.action)
+             + ",\"enabled\":" + (r.enabled ? "true" : "false") + "}";
+        first = false;
+    }
+    out += "\n  ]";
+    return out;
+}
+
+std::string SerializeStringArray(const std::vector<std::string>& arr) {
+    if (arr.empty()) return "[]";
+    std::string out = "[";
+    bool first = true;
+    for (const auto& v : arr) {
+        if (!first) out += ", ";
+        out += JsonEscapeString(v);
+        first = false;
+    }
+    out += "]";
+    return out;
+}
+
 std::string SerializeSettings(const SettingsJson& s) {
     auto mapToJson = [](const std::unordered_map<std::string, std::string>& m) -> std::string {
         std::string out = "{";
@@ -380,7 +652,12 @@ std::string SerializeSettings(const SettingsJson& s) {
         out += "\n  }";
         return out;
     };
-    return "{\n  \"basic\": " + mapToJson(s.basic) + ",\n  \"lalt\": " + mapToJson(s.lalt) + "\n}\n";
+    return "{\n  \"basic\": " + mapToJson(s.basic) + ",\n  \"lalt\": " + mapToJson(s.lalt)
+         + ",\n  \"edge\": " + mapToJson(s.edge)
+         + ",\n  \"gesture\": " + mapToJson(s.gesture)
+         + ",\n  \"gestures\": " + SerializeGestures(s.gestures)
+         + ",\n  \"appRules\": " + SerializeAppRules(s.appRules)
+         + ",\n  \"blocklist\": " + SerializeStringArray(s.blocklist) + "\n}\n";
 }
 
 void LoadSettingsFile() {
@@ -390,39 +667,91 @@ void LoadSettingsFile() {
     if (content.empty()) {
         g_settings.basic = kDefaultBasic;
         g_settings.lalt = kDefaultLAlt;
+        g_settings.edge = kDefaultEdge;
+        g_settings.gesture = kDefaultGesture;
+        g_settings.gestures = kDefaultGestures;
+        g_settings.appRules = {};
+        g_settings.blocklist = {};
     } else {
         g_settings = ParseSettings(content);
         if (g_settings.basic.empty()) g_settings.basic = kDefaultBasic;
         if (g_settings.lalt.empty()) g_settings.lalt = kDefaultLAlt;
+        if (g_settings.edge.empty()) g_settings.edge = kDefaultEdge;
+        if (g_settings.gesture.empty()) g_settings.gesture = kDefaultGesture;
+        if (g_settings.gestures.empty()) g_settings.gestures = kDefaultGestures;
+        // appRules/blocklist 为空时不强制覆盖默认（默认就是空列表，无区别）
     }
 }
 
-void SaveSettingsFile() {
-    std::lock_guard<std::mutex> lock(g_settingsMutex);
+// L5+L6: SaveSettingsFileLocked 假设调用方已持有 g_settingsMutex，
+// 在同一次锁内完成修改+序列化+写盘，避免 TOCTOU 和持锁 I/O 阻塞 GET 的问题
+// （写盘用原子写入，I/O 时间短；锁内写盘保证一致性）
+void SaveSettingsFileLocked() {
     std::string json = SerializeSettings(g_settings);
     WriteFileString(GetSettingsPath(), json);
 }
 
+void SaveSettingsFile() {
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    SaveSettingsFileLocked();
+}
+
 void UpdateAndSaveBinding(const std::string& group, const std::string& key, const std::string& action) {
-    {
-        std::lock_guard<std::mutex> lock(g_settingsMutex);
-        auto& map = (group == "basic") ? g_settings.basic : g_settings.lalt;
-        if (action.empty()) {
-            map.erase(key);
-        } else {
-            map[key] = action;
-        }
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    auto& map = (group == "basic") ? g_settings.basic : g_settings.lalt;
+    if (action.empty()) {
+        map.erase(key);
+    } else {
+        map[key] = action;
     }
-    SaveSettingsFile();
+    SaveSettingsFileLocked();
+}
+
+// 更新单个边缘配置项（side 可为 "left"/"right"/"width"）
+void UpdateEdgeSetting(const std::string& side, const std::string& value) {
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    g_settings.edge[side] = value;
+    SaveSettingsFileLocked();
+}
+
+// 更新单个手势视觉配置项（key 可为 "trailColor"/"successColor"/"lineWidth"）
+void UpdateGestureSetting(const std::string& key, const std::string& value) {
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    g_settings.gesture[key] = value;
+    SaveSettingsFileLocked();
+}
+
+// 整体替换手势规则列表（前端增删改/排序/启停后整体提交）
+void SetGestures(const std::vector<GestureRule>& rules) {
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    g_settings.gestures = rules;
+    SaveSettingsFileLocked();
 }
 
 void ResetSettingsToDefault() {
-    {
-        std::lock_guard<std::mutex> lock(g_settingsMutex);
-        g_settings.basic = kDefaultBasic;
-        g_settings.lalt = kDefaultLAlt;
-    }
-    SaveSettingsFile();
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    g_settings.basic = kDefaultBasic;
+    g_settings.lalt = kDefaultLAlt;
+    g_settings.edge = kDefaultEdge;
+    g_settings.gesture = kDefaultGesture;
+    g_settings.gestures = kDefaultGestures;
+    g_settings.appRules = kDefaultAppRules;
+    g_settings.blocklist = kDefaultBlocklist;
+    SaveSettingsFileLocked();
+}
+
+// 整体替换应用规则列表
+void SetAppRules(const std::vector<AppRule>& rules) {
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    g_settings.appRules = rules;
+    SaveSettingsFileLocked();
+}
+
+// 整体替换屏蔽列表
+void SetBlocklist(const std::vector<std::string>& list) {
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    g_settings.blocklist = list;
+    SaveSettingsFileLocked();
 }
 
 // ---------------------------------------------------------------------------
@@ -445,6 +774,18 @@ std::string GetMimeType(const std::string& path) {
     return "application/octet-stream";
 }
 
+// G4: 循环发送直到全部发出或出错，避免大响应被截断
+void SendAll(SOCKET client, const std::string& data) {
+    const char* p = data.data();
+    int remaining = static_cast<int>(data.size());
+    while (remaining > 0) {
+        int sent = send(client, p, remaining, 0);
+        if (sent <= 0) break;  // 出错或对端关闭
+        p += sent;
+        remaining -= sent;
+    }
+}
+
 void ServeFile(SOCKET client, const std::string& requestPath) {
     std::string filePath = requestPath;
     if (filePath == "/" || filePath.empty()) filePath = "index.html";
@@ -453,14 +794,14 @@ void ServeFile(SOCKET client, const std::string& requestPath) {
     std::string content = GetEmbeddedFile(filePath);
     if (content.empty()) {
         std::string resp = "HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n";
-        send(client, resp.c_str(), static_cast<int>(resp.size()), 0);
+        SendAll(client, resp);
         return;
     }
 
     std::string mime = GetMimeType(filePath);
     std::string resp = "HTTP/1.0 200 OK\r\nContent-Type: " + mime + "\r\nContent-Length: "
         + std::to_string(content.size()) + "\r\n\r\n" + content;
-    send(client, resp.c_str(), static_cast<int>(resp.size()), 0);
+    SendAll(client, resp);
 }
 
 // Read the full HTTP request, honoring Content-Length so large request bodies
@@ -489,6 +830,9 @@ bool ReadHttpRequest(SOCKET client, std::string& request) {
             if (numEnd != std::string::npos && numEnd < headerEnd) {
                 try {
                     size_t contentLength = std::stoull(request.substr(numStart, numEnd - numStart));
+                    // L2: 限制 body 上限 1MB，防止本地恶意进程内存耗尽 DoS
+                    constexpr size_t kMaxBodySize = 1 * 1024 * 1024;
+                    if (contentLength > kMaxBodySize) return false;
                     size_t haveBody = request.size() - (headerEnd + 4);
                     while (haveBody < contentLength) {
                         size_t want = contentLength - haveBody;
@@ -510,24 +854,9 @@ bool ReadHttpRequest(SOCKET client, std::string& request) {
 std::string BuildActionsJson() {
     std::string json = "[";
     bool first = true;
-    for (const auto& [id, name] : kActionList) {
+    for (const auto& a : kActionList) {
         if (!first) json += ",";
-        std::string group = (id.find("move_up_3") == 0 || id.find("move_down_3") == 0 ||
-                             id.find("move_left_5") == 0 || id.find("move_right_5") == 0 ||
-                             id.find("move_word_left_3") == 0 || id.find("move_word_right_3") == 0 ||
-                             id == "page_begin" || id == "page_end" ||
-                             id.find("select_up_3") == 0 || id.find("select_down_3") == 0 ||
-                             id.find("select_left_5") == 0 || id.find("select_right_5") == 0 ||
-                             id.find("select_up_30") == 0 || id.find("select_down_30") == 0 ||
-                             id.find("select_word_left_3") == 0 || id.find("select_word_right_3") == 0 ||
-                             id == "select_current_line" || id == "select_to_page_top" ||
-                             id == "select_to_page_bottom" || id == "delete_word_back" ||
-                             id == "delete_word_forward" || id == "delete_to_page_start" ||
-                             id == "delete_to_page_end" || id == "delete_all" ||
-                             id == "activate_center_window" || id == "send_to_bottom" ||
-                             id == "scroll_down_line" || id == "jump_page_top" ||
-                             id == "jump_page_bottom") ? "lalt" : "basic";
-        json += "\n    {\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"group\":\"" + group + "\"}";
+        json += "\n    {\"id\":\"" + a.id + "\",\"name\":\"" + a.name + "\",\"group\":\"" + a.group + "\"}";
         first = false;
     }
     json += "\n  ]";
@@ -545,10 +874,129 @@ void HandleApi(SOCKET client, const std::string& method, const std::string& path
         std::unordered_map<std::string, std::string> fields;
         size_t idx = 0;
         ParseJsonStringObject(body, idx, fields);
-        UpdateAndSaveBinding(fields["group"], fields["key"], fields["action"]);
+        // P3: 字段校验——group 必须是 basic/lalt，key 非空，防止空键污染 settings.json
+        bool hasGroup = fields.count("group") > 0;
+        bool hasKey = fields.count("key") > 0;
+        bool hasAction = fields.count("action") > 0;
+        std::string group = hasGroup ? fields["group"] : "";
+        std::string key = hasKey ? fields["key"] : "";
+        std::string action = hasAction ? fields["action"] : "";
+        if (!hasGroup || !hasKey || (group != "basic" && group != "lalt") || key.empty()) {
+            std::string errBody = "{\"ok\":false,\"error\":\"invalid settings body\"}";
+            std::string errResp = "HTTP/1.0 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: "
+                + std::to_string(errBody.size()) + "\r\n\r\n" + errBody;
+            SendAll(client, errResp);
+            return;
+        }
+        UpdateAndSaveBinding(group, key, action);
         response = "{\"ok\":true}";
     } else if (path == "/api/actions" && method == "GET") {
         response = BuildActionsJson();
+    } else if (path == "/api/edge" && method == "GET") {
+        // 返回 { "left": "...", "right": "...", "width": "..." }
+        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        auto getOr = [&](const std::string& k, const std::string& def) -> std::string {
+            auto it = g_settings.edge.find(k);
+            return (it != g_settings.edge.end()) ? it->second : def;
+        };
+        // L1: 动态字符串值通过 JsonEscapeString 转义，防止注入
+        response = "{\"left\":" + JsonEscapeString(getOr("left", "volume"))
+                 + ",\"right\":" + JsonEscapeString(getOr("right", "brightness"))
+                 + ",\"width\":" + JsonEscapeString(getOr("width", "5")) + "}";
+    } else if (path == "/api/edge" && method == "POST") {
+        // body: { "left": "...", "right": "...", "width": "..." }（字段可选）
+        std::unordered_map<std::string, std::string> fields;
+        size_t idx = 0;
+        ParseJsonStringObject(body, idx, fields);
+        for (const auto& kv : fields) {
+            if (kv.first == "left" || kv.first == "right" || kv.first == "width") {
+                UpdateEdgeSetting(kv.first, kv.second);
+            }
+        }
+        response = "{\"ok\":true}";
+    } else if (path == "/api/gesture" && method == "GET") {
+        // 返回 { "trailColor": "#008cff", "successColor": "#06b6d4", "lineWidth": "4" }
+        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        auto getOr = [&](const std::string& k, const std::string& def) -> std::string {
+            auto it = g_settings.gesture.find(k);
+            return (it != g_settings.gesture.end()) ? it->second : def;
+        };
+        // L1: 动态字符串值通过 JsonEscapeString 转义，防止注入
+        response = "{\"trailColor\":" + JsonEscapeString(getOr("trailColor", "#008cff"))
+                 + ",\"successColor\":" + JsonEscapeString(getOr("successColor", "#06b6d4"))
+                 + ",\"lineWidth\":" + JsonEscapeString(getOr("lineWidth", "4")) + "}";
+    } else if (path == "/api/gesture" && method == "POST") {
+        // body: { "trailColor": "...", "successColor": "...", "lineWidth": "..." }（字段可选）
+        std::unordered_map<std::string, std::string> fields;
+        size_t idx = 0;
+        ParseJsonStringObject(body, idx, fields);
+        for (const auto& kv : fields) {
+            if (kv.first == "trailColor" || kv.first == "successColor" || kv.first == "lineWidth") {
+                UpdateGestureSetting(kv.first, kv.second);
+            }
+        }
+        response = "{\"ok\":true}";
+    } else if (path == "/api/gestures" && method == "GET") {
+        // 返回手势规则数组
+        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        response = SerializeGestures(g_settings.gestures);
+    } else if (path == "/api/gestures" && method == "POST") {
+        // body: 整个数组 [{ "id":1, "gesture":"上", "action":"copy", "enabled":true }, ...]
+        // 整体替换规则列表
+        // P2: 校验 body 非空、以 '[' 开头，且解析后游标到达末尾（防止畸形 body 清空手势列表）
+        size_t idx = 0;
+        std::vector<GestureRule> rules = ParseGestures(body, idx);
+        SkipJsonWs(body, idx);
+        bool valid = !body.empty() && body[0] == '[' && idx >= body.size();
+        if (!valid) {
+            std::string errBody = "{\"ok\":false,\"error\":\"invalid gestures body\"}";
+            std::string errResp = "HTTP/1.0 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: "
+                + std::to_string(errBody.size()) + "\r\n\r\n" + errBody;
+            SendAll(client, errResp);
+            return;
+        }
+        SetGestures(rules);
+        response = "{\"ok\":true}";
+    } else if (path == "/api/appRules" && method == "GET") {
+        // 返回应用规则数组
+        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        response = SerializeAppRules(g_settings.appRules);
+    } else if (path == "/api/appRules" && method == "POST") {
+        // body: 整个数组，整体替换
+        // 校验：body 非空、以 '[' 开头，且解析后游标到达末尾（防止畸形 body 清空数据）
+        size_t idx = 0;
+        std::vector<AppRule> rules = ParseAppRules(body, idx);
+        SkipJsonWs(body, idx);
+        bool valid = !body.empty() && body[0] == '[' && idx >= body.size();
+        if (!valid) {
+            std::string errBody = "{\"ok\":false,\"error\":\"invalid appRules body\"}";
+            std::string errResp = "HTTP/1.0 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: "
+                + std::to_string(errBody.size()) + "\r\n\r\n" + errBody;
+            SendAll(client, errResp);
+            return;
+        }
+        SetAppRules(rules);
+        response = "{\"ok\":true}";
+    } else if (path == "/api/blocklist" && method == "GET") {
+        // 返回屏蔽进程列表
+        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        response = SerializeStringArray(g_settings.blocklist);
+    } else if (path == "/api/blocklist" && method == "POST") {
+        // body: 整个数组，整体替换
+        // 校验：body 非空、以 '[' 开头，且解析后游标到达末尾
+        size_t idx = 0;
+        std::vector<std::string> list = ParseStringArray(body, idx);
+        SkipJsonWs(body, idx);
+        bool valid = !body.empty() && body[0] == '[' && idx >= body.size();
+        if (!valid) {
+            std::string errBody = "{\"ok\":false,\"error\":\"invalid blocklist body\"}";
+            std::string errResp = "HTTP/1.0 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: "
+                + std::to_string(errBody.size()) + "\r\n\r\n" + errBody;
+            SendAll(client, errResp);
+            return;
+        }
+        SetBlocklist(list);
+        response = "{\"ok\":true}";
     } else if (path == "/api/reset" && method == "POST") {
         ResetSettingsToDefault();
         std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -558,8 +1006,8 @@ void HandleApi(SOCKET client, const std::string& method, const std::string& path
     }
 
     std::string resp = "HTTP/1.0 200 OK\r\nContent-Type: " + contentType + "\r\nContent-Length: "
-        + std::to_string(response.size()) + "\r\nAccess-Control-Allow-Origin: *\r\n\r\n" + response;
-    send(client, resp.c_str(), static_cast<int>(resp.size()), 0);
+        + std::to_string(response.size()) + "\r\n\r\n" + response;
+    SendAll(client, resp);
 }
 
 void HttpServerThread() {
@@ -593,6 +1041,12 @@ void HttpServerThread() {
 
         SOCKET client = accept(listenSocket, nullptr, nullptr);
         if (client == INVALID_SOCKET) continue;
+
+        // G5+L8: 给 recv/send 设置 5 秒超时，避免单线程被慢客户端卡死
+        DWORD recvTimeoutMs = 5000;
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, (const char*)&recvTimeoutMs, sizeof(recvTimeoutMs));
+        DWORD sendTimeoutMs = 5000;
+        setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, (const char*)&sendTimeoutMs, sizeof(sendTimeoutMs));
 
         std::string request;
         if (!ReadHttpRequest(client, request)) {
@@ -789,7 +1243,13 @@ public:
         return c;
     }
     STDMETHOD(Invoke)(HRESULT result, ICoreWebView2Controller* controller) {
-        if (FAILED(result) || !controller) return S_OK;
+        // L4: 控制器创建失败时提示用户，避免永久白屏无反馈
+        if (FAILED(result) || !controller) {
+            MessageBoxW(g_hSettingsWnd,
+                L"WebView2 控制器初始化失败，请确保已安装 WebView2 Runtime。",
+                L"CapsCursor 设置", MB_OK | MB_ICONERROR);
+            return S_OK;
+        }
         g_webviewController = controller;
         g_webviewController->AddRef();
 
@@ -820,7 +1280,13 @@ public:
 };
 
 STDMETHODIMP EnvCompletedHandler::Invoke(HRESULT result, ICoreWebView2Environment* env) {
-    if (FAILED(result) || !env) return S_OK;
+    // L4: 环境创建失败时提示用户，避免永久白屏无反馈
+    if (FAILED(result) || !env) {
+        MessageBoxW(g_hSettingsWnd,
+            L"WebView2 环境初始化失败，请确保已安装 WebView2 Runtime。",
+            L"CapsCursor 设置", MB_OK | MB_ICONERROR);
+        return S_OK;
+    }
     env->CreateCoreWebView2Controller(m_hWnd, new ControllerCompletedHandler());
     return S_OK;
 }
@@ -956,24 +1422,7 @@ LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPar
             RECT rc;
             GetClientRect(hWnd, &rc);
             
-            const int borderSize = 8;
-            HCURSOR hCursor = nullptr;
-            
-            // Check corners first
-            if (pt.x < borderSize && pt.y < borderSize) {
-                hCursor = LoadCursor(nullptr, IDC_SIZENWSE);
-            } else if (pt.x > rc.right - borderSize && pt.y < borderSize) {
-                hCursor = LoadCursor(nullptr, IDC_SIZENESW);
-            } else if (pt.x < borderSize && pt.y > rc.bottom - borderSize) {
-                hCursor = LoadCursor(nullptr, IDC_SIZENESW);
-            } else if (pt.x > rc.right - borderSize && pt.y > rc.bottom - borderSize) {
-                hCursor = LoadCursor(nullptr, IDC_SIZENWSE);
-            } else if (pt.x < borderSize || pt.x > rc.right - borderSize) {
-                hCursor = LoadCursor(nullptr, IDC_SIZEWE);
-            } else if (pt.y < borderSize || pt.y > rc.bottom - borderSize) {
-                hCursor = LoadCursor(nullptr, IDC_SIZENS);
-            }
-            
+            HCURSOR hCursor = HitTestBorderCursor(pt, rc);
             if (hCursor) {
                 SetCursor(hCursor);
                 return TRUE;  // Must return TRUE to prevent WebView2 from overriding
@@ -990,24 +1439,7 @@ LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPar
                     RECT rc;
                     GetClientRect(hWnd, &rc);
                     
-                    const int borderSize = 8;
-                    HCURSOR hCursor = nullptr;
-                    
-                    // Check corners first
-                    if (pt.x < borderSize && pt.y < borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZENWSE);
-                    } else if (pt.x > rc.right - borderSize && pt.y < borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZENESW);
-                    } else if (pt.x < borderSize && pt.y > rc.bottom - borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZENESW);
-                    } else if (pt.x > rc.right - borderSize && pt.y > rc.bottom - borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZENWSE);
-                    } else if (pt.x < borderSize || pt.x > rc.right - borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZEWE);
-                    } else if (pt.y < borderSize || pt.y > rc.bottom - borderSize) {
-                        hCursor = LoadCursor(nullptr, IDC_SIZENS);
-                    }
-                    
+                    HCURSOR hCursor = HitTestBorderCursor(pt, rc);
                     if (hCursor) {
                         SetCursor(hCursor);
                     }
@@ -1163,23 +1595,7 @@ void OpenSettingsPage() {
             if (GetCursorPos(&pt) && ScreenToClient(g_hSettingsWnd, &pt)) {
                 GetClientRect(g_hSettingsWnd, &rc);
 
-                const int borderSize = 8;
-                HCURSOR hCursor = nullptr;
-
-                // Check corners first
-                if (pt.x < borderSize && pt.y < borderSize) {
-                    hCursor = LoadCursor(nullptr, IDC_SIZENWSE);
-                } else if (pt.x > rc.right - borderSize && pt.y < borderSize) {
-                    hCursor = LoadCursor(nullptr, IDC_SIZENESW);
-                } else if (pt.x < borderSize && pt.y > rc.bottom - borderSize) {
-                    hCursor = LoadCursor(nullptr, IDC_SIZENESW);
-                } else if (pt.x > rc.right - borderSize && pt.y > rc.bottom - borderSize) {
-                    hCursor = LoadCursor(nullptr, IDC_SIZENWSE);
-                } else if (pt.x < borderSize || pt.x > rc.right - borderSize) {
-                    hCursor = LoadCursor(nullptr, IDC_SIZEWE);
-                } else if (pt.y < borderSize || pt.y > rc.bottom - borderSize) {
-                    hCursor = LoadCursor(nullptr, IDC_SIZENS);
-                }
+                HCURSOR hCursor = HitTestBorderCursor(pt, rc);
 
                 if (hCursor) {
                     SetCursor(hCursor);
@@ -1200,7 +1616,19 @@ void OpenSettingsPage() {
 // -----------------------------------------------------------------------------
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     // Single-instance: if already running, bring existing window to front
-    HANDLE hMutex = CreateMutexW(nullptr, TRUE, L"CapsCursorSettingsMutex");
+    // 兼容旧版本（setting.exe）：旧 mutex 名为 CapsCursorSettingsMutex。
+    // 升级期间若旧实例仍在运行，激活旧窗口并退出，避免新旧实例同时运行导致并发写 settings.json。
+    if (HANDLE hOld = OpenMutexW(SYNCHRONIZE, FALSE, L"CapsCursorSettingsMutex")) {
+        HWND hExisting = FindWindowW(kSettingsClassName, L"CapsCursor Settings");
+        if (hExisting) {
+            if (IsIconic(hExisting)) ShowWindow(hExisting, SW_RESTORE);
+            SetForegroundWindow(hExisting);
+        }
+        CloseHandle(hOld);
+        return 0;
+    }
+
+    HANDLE hMutex = CreateMutexW(nullptr, TRUE, L"CapMouseTools_CapSetting");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         HWND hExisting = FindWindowW(kSettingsClassName, L"CapsCursor Settings");
         if (hExisting) {
@@ -1226,6 +1654,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
 
     // Load settings
     LoadSettingsFile();
+    // 若 settings.json 不存在（首次运行或被删除），写入默认值
+    if (GetFileAttributesW(GetSettingsPath().c_str()) == INVALID_FILE_ATTRIBUTES) {
+        SaveSettingsFile();
+    }
 
     // Open the settings window (this blocks until closed)
     OpenSettingsPage();

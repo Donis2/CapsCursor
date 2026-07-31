@@ -1,4 +1,4 @@
-// setting.exe resources
+// CapSetting.exe resources
 // Embed WebView2Loader.dll as a binary resource
 #define IDR_WEBVIEW2LOADER 100
 // Application icon (shown in taskbar, explorer, etc.)

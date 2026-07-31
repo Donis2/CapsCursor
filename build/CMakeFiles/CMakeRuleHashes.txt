@@ -1,0 +1,2 @@
+# Hashes of file build rules.
+dcb3603d953f6117bdab3c4c592af383 setting/embedded_data.cpp

@@ -1,0 +1,6 @@
+D:/Code/MyProject/CapsCursor/CapsCursor/build/CMakeFiles/CapsCursor.dir
+D:/Code/MyProject/CapsCursor/CapsCursor/build/CMakeFiles/edit_cache.dir
+D:/Code/MyProject/CapsCursor/CapsCursor/build/CMakeFiles/rebuild_cache.dir
+D:/Code/MyProject/CapsCursor/CapsCursor/build/setting/CMakeFiles/setting.dir
+D:/Code/MyProject/CapsCursor/CapsCursor/build/setting/CMakeFiles/edit_cache.dir
+D:/Code/MyProject/CapsCursor/CapsCursor/build/setting/CMakeFiles/rebuild_cache.dir

@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"D:/Code/MyProject/CapMouseTools/capslock-plus-cpp/out/build/x64-Debug/cmake_install.cmake",
+		"D:/Code/MyProject/CapMouseTools/capslock-plus-cpp/out/build/x64-Debug/setting/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
